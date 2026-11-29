@@ -31,11 +31,12 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Find project & Build APK
+      - name: Fix Android Structure & Build APK
         run: |
           PROJECT_DIR=$(find . -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
           echo "Found project at: $PROJECT_DIR"
           cd "$PROJECT_DIR"
+          flutter create --platforms=android --org=com.noushad .
           flutter pub get
           flutter build apk --debug
 
