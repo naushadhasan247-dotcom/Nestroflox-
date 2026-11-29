@@ -1,4 +1,4 @@
-name: Build Flutter APK
+name: Build Universal Release APK (Uptodown & APKPure)
 
 on:
   push:
@@ -31,20 +31,33 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Fix Android, Kotlin & Build APK
+      - name: Build Universal Signed Release APK
         run: |
           PROJECT_DIR=$(find . -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
-          echo "Found project at: $PROJECT_DIR"
           cd "$PROJECT_DIR"
+          
           flutter create --platforms=android --org=com.noushad .
           sed -i 's/1\.7\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
           sed -i 's/1\.8\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
+          
+          # Generate Release Keystore
+          keytool -genkey -v -keystore android/app/zentro-social.jks -keyalg RSA -keysize 2048 -validity 10000 -alias zentrosocial -storepass zentro1234 -keypass zentro1234 -dname "CN=Noushad, OU=Social, O=Zentro, L=Sariya, S=JH, C=IN"
+          
+          cat <<EOF > android/key.properties
+          storePassword=zentro1234
+          keyPassword=zentro1234
+          keyAlias=zentrosocial
+          storeFile=zentro-social.jks
+          EOF
+          
           flutter pub get
-          flutter build apk --debug
+          flutter build apk --release
 
-      - name: Upload APK
+      - name: Upload Universal APK & Keystore
         uses: actions/upload-artifact@v4
         with:
-          name: zentro-app-apk
-          path: "**/app-debug.apk"
-          
+          name: Zentro-Uptodown-APKPure-Pack
+          path: |
+            */build/app/outputs/flutter-apk/app-release.apk
+            */android/app/zentro-social.jks
+            
