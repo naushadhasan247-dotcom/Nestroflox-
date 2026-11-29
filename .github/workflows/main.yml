@@ -54,7 +54,7 @@ jobs:
           cp /tmp/backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml 2>/dev/null || true
           cp /tmp/backup/google-services.json android/app/google-services.json 2>/dev/null || true
           
-          # 4. Upgrade Kotlin to 1.9.24 (Fixes webview_flutter_android error)
+          # 4. Upgrade Kotlin to 1.9.24
           sed -i 's/1\.7\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
           sed -i 's/1\.8\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
           
@@ -68,9 +68,9 @@ jobs:
           project_id = gs["project_info"]["project_id"]
           storage_bucket = gs["project_info"].get("storage_bucket", "")
           messaging_sender_id = gs["project_info"]["project_number"]
-          client = gs["client"]
+          client = gs["client"][0]
           app_id = client["client_info"]["mobilesdk_app_id"]
-          api_key = client["api_key"]["current_key"]
+          api_key = client["api_key"][0]["current_key"]
 
           with open("lib/main.dart", "r") as f:
               main_code = f.read()
@@ -97,6 +97,7 @@ jobs:
 
           with open("lib/main.dart", "w") as f:
               f.write(main_code)
+          print("FirebaseOptions injected successfully!")
           EOF
           
           # 6. Ensure AdMob App ID & Internet Permission in AndroidManifest.xml
