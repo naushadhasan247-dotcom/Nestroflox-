@@ -33,6 +33,7 @@ jobs:
 
       - name: Fix App, Convert Logo to Real PNG, Get SHA1 & Build 60MB APK
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
           PROJECT_DIR=$(find . -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
           
@@ -52,7 +53,7 @@ jobs:
           LOGO_FILE=$(find /home/runner/work -name "logo.png*" | head -n 1)
           if [ -n "$LOGO_FILE" ]; then
             echo "Converting and applying custom logo from $LOGO_FILE"
-            python3 -c "from PIL import Image; img = Image.open('$LOGO_FILE').convert('RGBA'); img.resize((512, 512)).save('/tmp/real_logo.png', 'PNG')" 2>/dev/null || convert "$LOGO_FILE" /tmp/real_logo.png
+            convert "$LOGO_FILE" -resize 512x512! PNG32:/tmp/real_logo.png
             for dir in android/app/src/main/res/mipmap-*; do
               cp /tmp/real_logo.png "$dir/ic_launcher.png" 2>/dev/null || true
               cp /tmp/real_logo.png "$dir/ic_launcher_round.png" 2>/dev/null || true
