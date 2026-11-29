@@ -1,4 +1,4 @@
-name: Build 60MB APK + Logo + SHA1 Fingerprint
+name: Build 60MB APK + Real PNG Logo + SHA1
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Fix App, Apply Logo, Get SHA1 & Build 60MB APK
+      - name: Fix App, Convert Logo to Real PNG, Get SHA1 & Build 60MB APK
         run: |
           PROJECT_DIR=$(find . -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
@@ -48,13 +48,14 @@ jobs:
           cp /tmp/backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml 2>/dev/null || true
           cp /tmp/backup/google-services.json android/app/google-services.json 2>/dev/null || true
           
-          # 4. Apply Custom Logo (logo.png) if uploaded
-          LOGO_FILE=$(find /home/runner/work -name "logo.png" | head -n 1)
+          # 4. Convert Custom Logo to REAL PNG format & Apply
+          LOGO_FILE=$(find /home/runner/work -name "logo.png*" | head -n 1)
           if [ -n "$LOGO_FILE" ]; then
-            echo "Applying custom logo from $LOGO_FILE"
+            echo "Converting and applying custom logo from $LOGO_FILE"
+            python3 -c "from PIL import Image; img = Image.open('$LOGO_FILE').convert('RGBA'); img.resize((512, 512)).save('/tmp/real_logo.png', 'PNG')" 2>/dev/null || convert "$LOGO_FILE" /tmp/real_logo.png
             for dir in android/app/src/main/res/mipmap-*; do
-              cp "$LOGO_FILE" "$dir/ic_launcher.png" 2>/dev/null || true
-              cp "$LOGO_FILE" "$dir/ic_launcher_round.png" 2>/dev/null || true
+              cp /tmp/real_logo.png "$dir/ic_launcher.png" 2>/dev/null || true
+              cp /tmp/real_logo.png "$dir/ic_launcher_round.png" 2>/dev/null || true
             done
           fi
           
@@ -101,4 +102,3 @@ jobs:
             */build/app/outputs/flutter-apk/app-release.apk
             */android/app/zentro-social.jks
             */android/app/SHA1_FINGERPRINT.txt
-            
