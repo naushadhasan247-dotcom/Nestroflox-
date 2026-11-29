@@ -31,12 +31,14 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Fix Android Structure & Build APK
+      - name: Fix Android, Kotlin & Build APK
         run: |
           PROJECT_DIR=$(find . -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
           echo "Found project at: $PROJECT_DIR"
           cd "$PROJECT_DIR"
           flutter create --platforms=android --org=com.noushad .
+          sed -i 's/1\.7\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
+          sed -i 's/1\.8\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
           flutter pub get
           flutter build apk --debug
 
