@@ -34,7 +34,7 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Fix Firebase, Manifest, Logo & Build Working APK
+      - name: Fix Firebase, Kotlin, Logo & Build Working APK
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
           PROJECT_DIR=$(find . -name "pubspec.yaml" -exec dirname {} \; | head -n 1)
@@ -54,7 +54,11 @@ jobs:
           cp /tmp/backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml 2>/dev/null || true
           cp /tmp/backup/google-services.json android/app/google-services.json 2>/dev/null || true
           
-          # 4. Inject FirebaseOptions directly from google-services.json into lib/main.dart (100% White Screen Fix)
+          # 4. Upgrade Kotlin to 1.9.24 (Fixes webview_flutter_android error)
+          sed -i 's/1\.7\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
+          sed -i 's/1\.8\.[0-9]*/1.9.24/g' android/settings.gradle android/build.gradle 2>/dev/null || true
+          
+          # 5. Inject FirebaseOptions directly from google-services.json into lib/main.dart
           python3 - << 'EOF'
           import json, re
 
@@ -64,9 +68,9 @@ jobs:
           project_id = gs["project_info"]["project_id"]
           storage_bucket = gs["project_info"].get("storage_bucket", "")
           messaging_sender_id = gs["project_info"]["project_number"]
-          client = gs["client"][0]
+          client = gs["client"]
           app_id = client["client_info"]["mobilesdk_app_id"]
-          api_key = client["api_key"][0]["current_key"]
+          api_key = client["api_key"]["current_key"]
 
           with open("lib/main.dart", "r") as f:
               main_code = f.read()
@@ -79,14 +83,12 @@ jobs:
                 storageBucket: '{storage_bucket}',
               )"""
 
-          # Replace Firebase.initializeApp() with explicit options + try-catch
           main_code = re.sub(
               r'await\s+Firebase\.initializeApp\s*\([^)]*\)\s*;',
               f'try {{ await Firebase.initializeApp(options: {firebase_options_str}); }} catch (e) {{ debugPrint("Firebase init error: $e"); }}',
               main_code
           )
 
-          # Add ErrorWidget so UI never shows blank white screen
           if "ErrorWidget.builder" not in main_code and "runApp(" in main_code:
               main_code = main_code.replace(
                   "runApp(",
@@ -95,10 +97,9 @@ jobs:
 
           with open("lib/main.dart", "w") as f:
               f.write(main_code)
-          print("Successfully injected FirebaseOptions into lib/main.dart!")
           EOF
           
-          # 5. Ensure AdMob App ID & Internet Permission in AndroidManifest.xml
+          # 6. Ensure AdMob App ID & Internet Permission in AndroidManifest.xml
           if ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
             sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/><application/g' android/app/src/main/AndroidManifest.xml
           fi
@@ -106,7 +107,7 @@ jobs:
             sed -i 's/<\/application>/<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-9658260608635009~8417798607"\/><\/application>/g' android/app/src/main/AndroidManifest.xml
           fi
           
-          # 6. Apply Custom Logo (logo.png)
+          # 7. Apply Custom Logo (logo.png)
           LOGO_FILE=$(find /home/runner/work -name "logo.png*" | head -n 1)
           if [ -n "$LOGO_FILE" ]; then
             convert "$LOGO_FILE" -resize 512x512! PNG32:/tmp/real_logo.png
@@ -116,7 +117,7 @@ jobs:
             done
           fi
           
-          # 7. Generate Keystore & SHA1
+          # 8. Generate Keystore & SHA1
           keytool -genkey -v -keystore android/app/zentro-social.jks -keyalg RSA -keysize 2048 -validity 10000 -alias zentrosocial -storepass zentro1234 -keypass zentro1234 -dname "CN=Noushad, OU=Social, O=Zentro, L=Sariya, S=JH, C=IN"
           keytool -list -v -keystore android/app/zentro-social.jks -alias zentrosocial -storepass zentro1234 -keypass zentro1234 | grep -E "SHA1:|SHA256:" > android/app/SHA1_FINGERPRINT.txt
           
